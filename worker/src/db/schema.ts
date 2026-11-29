@@ -321,6 +321,8 @@ export const sessions = sqliteTable('sessions', {
   // sha256hex of a per-session random token — the WS client leg's credential.
   // No longer the shared ADMIN_SECRET, since non-break-glass users don't hold it.
   clientAuthHash: text('client_auth_hash'),
+  // The same, for the agent leg. Delivered to the device inside ws_url.
+  agentAuthHash: text('agent_auth_hash'),
   // sha256hex of a second, separate per-session random token -- checked by
   // POST /v1/sessions/:id/displays (the per-session screen_share helper
   // reporting its enumerated monitors back), not requireUser. Deliberately

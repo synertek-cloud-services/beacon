@@ -26,7 +26,13 @@ technician selecting a component marked `requires_admin`) may return `403`.
 | `POST /v1/enroll` | Enrollment token | One-time device enrollment; returns the new device credential only in this response. |
 | `POST /v1/check-in`, `/v1/audit` | Device credential | Agent telemetry, command polling/results, and inventory audit. |
 | `GET /v1/sessions/:id/ws?role=client` | Per-session client capability token | Connect the browser to one relay session. |
-| `GET /v1/sessions/:id/ws?role=agent` | Unguessable session ID delivered over the authenticated command channel | Connect the intended agent to one relay session. |
+| `GET /v1/sessions/:id/ws?role=agent` | Per-session agent capability token, delivered to the device over the authenticated command channel | Connect the intended agent to one relay session. |
+| `/v1/sessions/:id/{consent,displays,switch-monitor,file-requests/next,...}` (helper-facing) | Per-session report token, valid 24 hours | The screen-share helper's calls back to the Worker. |
+
+Relay capability tokens are accepted for 15 minutes after the session is
+created, and the relay admits one socket per role. Command payloads returned to
+users are redacted (`worker/src/lib/commandPayload.ts`): session credentials and
+discovery secrets are never included.
 
 The client capability token, enrollment token hashes, user password/session
 hashes, and device credential hashes are never returned by list/detail APIs.

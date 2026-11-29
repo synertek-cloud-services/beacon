@@ -11,6 +11,13 @@ import { logActivity } from '../lib/activityLog';
 
 const sessions = new Hono<{ Bindings: Bindings }>();
 
+// Both ends join the relay right after the session is created (the dashboard
+// immediately, the agent on its next check-in), so the WebSocket credentials
+// are only honoured briefly. An already-connected socket is not affected.
+const CONNECT_WINDOW_SECONDS = 15 * 60;
+// The screen_share helper keeps using its report token while the session runs.
+const REPORT_TOKEN_TTL_SECONDS = 24 * 60 * 60;
+
 // Matches Application Components' own per-file cap (worker/src/routes/admin/components.ts) --
 // same reasoning, no need for a different number for a structurally similar upload.
 const MAX_SESSION_FILE_BYTES = 100 * 1024 * 1024;
@@ -25,11 +32,15 @@ const MAX_SESSION_FILE_BYTES = 100 * 1024 * 1024;
 async function verifyReportToken(db: ReturnType<typeof drizzle<typeof schema>>, sessionId: string, authHeader: string | undefined): Promise<boolean> {
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : undefined;
   if (!token) return false;
-  const row = await db.select({ hash: schema.sessions.reportTokenHash })
+  const row = await db.select({ hash: schema.sessions.reportTokenHash, createdAt: schema.sessions.createdAt })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
     .get();
-  return !!row?.hash && (await sha256hex(token)) === row.hash;
+  return !!row?.hash && !isOlderThan(row.createdAt, REPORT_TOKEN_TTL_SECONDS) && (await sha256hex(token)) === row.hash;
+}
+
+function isOlderThan(createdAt: number, seconds: number): boolean {
+  return Math.floor(Date.now() / 1000) - createdAt > seconds;
 }
 
 // POST /v1/sessions — create a session and queue open_session for the agent
@@ -117,12 +128,15 @@ sessions.post('/', async (c) => {
   // own URL reflect the production route even under `wrangler dev`, which
   // would otherwise send local-dev sessions to the real production worker.
   const origin = new URL(c.env.WORKER_URL).origin.replace(/^http/, 'ws');
-  const agentWsUrl  = `${origin}/v1/sessions/${sessionId}/ws?role=agent`;
 
   // Per-session random client auth token — not the shared ADMIN_SECRET, since
   // technicians who open sessions never hold it.
   const clientAuthToken = generateToken();
   const clientWsUrl = `${origin}/v1/sessions/${sessionId}/ws?role=client&auth=${clientAuthToken}`;
+  // The agent leg has its own token. It travels inside ws_url, which agents
+  // dial verbatim, so existing agents need no update.
+  const agentAuthToken = generateToken();
+  const agentWsUrl = `${origin}/v1/sessions/${sessionId}/ws?role=agent&auth=${agentAuthToken}`;
 
   // A second, separate per-session random token -- screen_share only,
   // used by the per-session beacon-screenshare.exe helper (running inside
@@ -141,6 +155,7 @@ sessions.post('/', async (c) => {
     tcpPort: body.tcp_port ?? null,
     createdAt: now,
     clientAuthHash: await sha256hex(clientAuthToken),
+    agentAuthHash: await sha256hex(agentAuthToken),
     reportTokenHash: reportToken ? await sha256hex(reportToken) : null,
   });
 
@@ -251,16 +266,8 @@ sessions.get('/:id/consent', async (c) => {
 // this must never accept the device's own long-lived credential either
 // (that would leak it into a less-trusted interactive-session process).
 sessions.post('/:id/displays', async (c) => {
-  const auth = c.req.header('Authorization');
-  const token = auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : undefined;
-  if (!token) return c.json({ error: 'unauthorized' }, 401);
-
   const db = getDb(c.env.DB);
-  const row = await db.select({ hash: schema.sessions.reportTokenHash })
-    .from(schema.sessions)
-    .where(eq(schema.sessions.id, c.req.param('id')))
-    .get();
-  if (!row?.hash || (await sha256hex(token)) !== row.hash) {
+  if (!(await verifyReportToken(db, c.req.param('id'), c.req.header('Authorization')))) {
     return c.json({ error: 'unauthorized' }, 401);
   }
 
@@ -339,20 +346,16 @@ sessions.post('/:id/switch-monitor', async (c) => {
 // applied it -- the helper, not this route, tracks "did I already apply
 // this," so there's nothing here to consume/clear.
 sessions.get('/:id/switch-monitor', async (c) => {
-  const auth = c.req.header('Authorization');
-  const token = auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : undefined;
-  if (!token) return c.json({ error: 'unauthorized' }, 401);
-
   const db = getDb(c.env.DB);
-  const row = await db.select({ hash: schema.sessions.reportTokenHash, monitor: schema.sessions.pendingMonitor })
+  if (!(await verifyReportToken(db, c.req.param('id'), c.req.header('Authorization')))) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
+  const row = await db.select({ monitor: schema.sessions.pendingMonitor })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, c.req.param('id')))
     .get();
-  if (!row?.hash || (await sha256hex(token)) !== row.hash) {
-    return c.json({ error: 'unauthorized' }, 401);
-  }
 
-  return c.json({ monitor: row.monitor ?? '' });
+  return c.json({ monitor: row?.monitor ?? '' });
 });
 
 // ── Web Remote file transfer ────────────────────────────────────────────
@@ -662,16 +665,17 @@ sessions.get('/:id/ws', async (c) => {
     return c.json({ error: 'role must be agent or client' }, 400);
   }
 
-  if (role === 'client') {
-    const auth = c.req.query('auth');
-    const db = getDb(c.env.DB);
-    const row = await db.select({ hash: schema.sessions.clientAuthHash })
-      .from(schema.sessions)
-      .where(eq(schema.sessions.id, c.req.param('id')))
-      .get();
-    if (!auth || !row?.hash || (await sha256hex(auth)) !== row.hash) {
-      return c.json({ error: 'unauthorized' }, 401);
-    }
+  const auth = c.req.query('auth');
+  const db = getDb(c.env.DB);
+  const row = await db.select({
+      hash: role === 'agent' ? schema.sessions.agentAuthHash : schema.sessions.clientAuthHash,
+      createdAt: schema.sessions.createdAt,
+    })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, c.req.param('id')))
+    .get();
+  if (!auth || !row?.hash || isOlderThan(row.createdAt, CONNECT_WINDOW_SECONDS) || (await sha256hex(auth)) !== row.hash) {
+    return c.json({ error: 'unauthorized' }, 401);
   }
 
   const doId = c.env.SESSION.idFromName(c.req.param('id'));

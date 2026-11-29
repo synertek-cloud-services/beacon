@@ -149,7 +149,7 @@ Migrations live in `migrations/` (not inside `worker/`). Drizzle points there vi
 3. Run `make migrate-local` to test locally
 4. Merge the approved PR and let the release workflow apply migrations before deploying the Worker and dashboard (self-hosters run migrations manually before their own deploy)
 
-Latest migration: `0087` (opt-in feature flags, see Feature Flags below). Check `migrations/` directly for the full ordered list; PROJECT_LOG.md has the session-by-session story for anything not covered here.
+Latest migration: `0088` (per-session agent token for the session relay). Check `migrations/` directly for the full ordered list; PROJECT_LOG.md has the session-by-session story for anything not covered here.
 
 `worker/src/db/schema.ts` is hand-kept in sync with the migrations rather than generated.
 
@@ -190,7 +190,7 @@ Google Workspace is deferred (v2) but `sso_providers.type` and the group-mapping
 `App.vue` (the persistent root shell) fetches sidebar data (companies, pending-approval count, dashboards) once in `onMounted` — since it never remounts across client-side navigation, a `beacon:auth-changed` window event (dispatched by both login paths right after `saveToken`) re-triggers that fetch so the sidebar populates on a real login, not just a full page reload. Both login paths land on `/` (the home-dashboard redirect), not a hardcoded `/devices`.
 
 ### Remote-session WS auth
-`worker/src/routes/sessions.ts`'s shell/tunnel/screen-share WebSocket authenticates its client leg with a per-session random token (hashed into `sessions.client_auth_hash`), checked directly as a query param — not via `requireUser`, since technicians (who never hold `ADMIN_SECRET`) also open sessions.
+`worker/src/routes/sessions.ts`'s shell/tunnel/screen-share WebSocket authenticates **both legs** with their own per-session random tokens (hashed into `sessions.client_auth_hash` / `agent_auth_hash`), checked directly as a query param — not via `requireUser`, since technicians (who never hold `ADMIN_SECRET`) also open sessions. The agent's token travels inside the `ws_url` it dials verbatim. Both are accepted only for 15 minutes after creation, the screen-share `report_token` for 24 hours, and `SessionRelay` admits one socket per role. A command payload can carry credentials, so anything returning one to a user must go through `worker/src/lib/commandPayload.ts`.
 
 ### Login page (`dashboard/src/pages/LoginPage.vue`)
 Adaptive: `GET /v1/auth/microsoft/available` decides whether to open into the Microsoft button or local email/password by default; either mode can switch to the other. **Emergency administrator access** is a third, de-emphasized mode reusing `requireUser`'s `ADMIN_SECRET` break-glass path with zero new backend surface (`verifyEmergencyAccess()` just calls `GET /v1/auth/me` with the secret and checks 200) — stored in `sessionStorage`, not `localStorage`, cleared on browser close, and mutually exclusive with the normal token (each save clears the other's storage key).
