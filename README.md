@@ -17,7 +17,8 @@ Beacon is in open beta and maintained by Synertek Cloud Services. If it’s usef
 ## Architecture
 
 ```
-agent/        Go agent — runs on managed endpoints, checks in every 60s
+agent/        Go agent — runs on managed endpoints; checks in every 4 minutes and is woken
+              instantly over a wake socket
 worker/       Cloudflare Worker (Hono + D1) — backend API, cron alert evaluation,
               Durable Object for remote shell/TCP tunnel sessions
 dashboard/    Vue 3 + Vite SPA — the admin UI (Cloudflare Pages)
@@ -25,7 +26,7 @@ migrations/   D1 SQL migrations
 scripts/      Utility scripts (local dev seeding, etc.)
 ```
 
-Data flow: agents enroll against the Worker API, then check in once a minute with host metrics (disk, CPU, memory, uptime, AV status). The Worker evaluates check-ins against a **policy → monitor** system (see below) and raises alerts. Remote shell/TCP sessions are proxied through a Durable Object so a technician's browser can reach an endpoint with no inbound firewall rule needed.
+Data flow: agents enroll against the Worker API, then check in with host metrics every 4 minutes; the Worker wakes an agent instantly over a per-device socket when a session or command is queued (disk, CPU, memory, uptime, AV status). The Worker evaluates check-ins against a **policy → monitor** system (see below) and raises alerts. Remote shell/TCP sessions are proxied through a Durable Object so a technician's browser can reach an endpoint with no inbound firewall rule needed.
 
 ## Features
 
@@ -33,7 +34,7 @@ Data flow: agents enroll against the Worker API, then check in once a minute wit
 - **Policy-based monitoring** — global or per-company policies, each made of one or more monitors (disk space, CPU/memory usage, antivirus health, device online/offline, file size, ping reachability/latency/packet-loss, process state, Windows service state, software install/uninstall/version-change)
 - **Alerting** — sustained-condition debounce, auto-resolve, email and webhook notification
 - **Remote shell & TCP tunnel sessions** — browser-based, no agent-side listening port
-- **Web Remote** — zero-install, browser-based remote desktop (no client software or open ports); one-click Elevate for full administrator access, including an on-screen admin tool menu — see [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for what it does and doesn't cover
+- **Web Remote** — zero-install, browser-based remote desktop (no client software or open ports); one-click Elevate for SYSTEM-level access to the session — see [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for what it does and doesn't cover
 - **Scripted automation** — reusable components, variables/secrets, one-off and scheduled jobs, and detailed command results
 - **Inventory auditing** — full hardware/software/services snapshot on enrollment, every 24h, or on demand
 - **Windows patch management** — scan, approve/ignore, policy scheduling, reboot prompts, and optional Windows Update management

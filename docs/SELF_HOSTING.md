@@ -189,17 +189,14 @@ deployments; see **Maintainer release automation** in the README.
 Two things in Beacon are designed around Cloudflare's free plan.
 
 **Instant push.** With the `DEVICE_HUB` binding and migration in place, each agent
-(v0.4.1 or newer) keeps one idle WebSocket open to a small per-device Durable
+keeps one idle WebSocket open to a small per-device Durable
 Object. The Worker uses it to wake the agent the moment you open a remote session
-or run a command, so the agent only needs to check in on its own every 4 minutes
-instead of every minute. That cuts Worker requests and D1 writes by roughly 4x
-and lets the free plan carry about 240 devices instead of about 68; the
-[cost calculator](https://runbeacon.net/calculator) shows the numbers. If the
-binding is missing, nothing breaks: `/v1/agent/ws` returns `404` and agents poll
-every 60 seconds. If you already deployed an older `wrangler.toml`, add the
-`DEVICE_HUB` binding and a second `[[migrations]]` block (`tag = "v2"`,
-`new_sqlite_classes = ["DeviceHub"]`) from the example and redeploy. Do not edit
-the existing `v1` migration.
+or run a command, so the agent only needs to check in on its own every 4 minutes.
+That keeps Worker requests and D1 writes low and lets the free plan carry about
+240 devices; the
+[cost calculator](https://runbeacon.net/calculator) shows the numbers. The
+`DEVICE_HUB` binding and its migration are included in the example
+`wrangler.toml`.
 
 **Optional features (Settings → Features).** Five features do extra work on every
 check-in or scheduled run, so a fresh install starts with them off: Network
@@ -341,44 +338,25 @@ screen instead. On Windows Server, including RDS and AVD hosts with several
 sessions, choose a session in the picker; choose Console to get the logon
 screen.
 
-**Elevate** gets a technician full administrator access on that session,
-authenticated one of two ways, neither of which ever shows the logged-in
-user (or the technician) a Windows UAC popup:
+**Elevate** gives the session SYSTEM-level access with one click. Beacon
+relaunches the screen-share helper under the agent service's own SYSTEM
+account and follows the input desktop, so a technician can see and click a
+Windows UAC prompt that they trigger from the elevated session. It needs no
+administrator credential, no stored secret, and does not depend on whether
+the logged-in user is an administrator. Elevation opens as a new session in
+the background and replaces the current one only after it has connected, so a
+failed attempt never drops a working session.
 
-- If the logged-in user is already an administrator, Elevate uses their own
-  existing admin rights directly (Windows' split-token mechanism), with no
-  credentials needed at all.
-- Otherwise — the common case, since most managed users are standard
-  accounts — Elevate needs a real local (or domain) administrator
-  credential for that machine. Configure `CV_LOCAL_ADMIN_USERNAME` /
-  `CV_LOCAL_ADMIN_PASSWORD` as Company Variables/Secrets once per company to
-  reuse automatically on every future Elevate click, or type a one-time
-  username/password directly into the Elevate modal (never saved). Without
-  either, Elevate has no way to proceed for a standard-user session — that's
-  a real Windows limit, not a missing feature.
+There is no separate admin-tools window; reach Task Manager, Services, Event
+Viewer and the rest through the desktop's own Start menu and right-click. The
+toolbar's keyboard-shortcut menu (Ctrl+Alt+Del, Task Manager, Alt+Tab, Alt+F4,
+and the common Windows-key shortcuts) works the same whether or not the
+session is elevated.
 
-Once elevated, Beacon automatically opens a second window on the remote
-desktop: an administrator PowerShell with a numbered menu of common admin
-tools (Task Manager, Control Panel, Services, Device Manager, Event Viewer,
-Disk Management, Programs and Features, Network Connections, System
-Properties, File Explorer) so a technician doesn't need to already know the
-exact command or MMC snap-in name for what they need. Anything launched from
-that window — through the menu or by typing a command directly — inherits
-the elevation automatically, with no further prompts. The toolbar's
-keyboard-shortcut menu (Ctrl+Alt+Del, Task Manager, Alt+Tab, Alt+F4, and the
-common Windows-key shortcuts) works the same whether or not the session is
-elevated.
-
-**What Elevate does not do**: it cannot see or click through Windows' own
-UAC consent/credential dialog if one appears on its own — for example, the
-logged-in end user launching an installer themselves, or a technician
-right-clicking something on the visible desktop and choosing "Run as
-Administrator" instead of using the admin PowerShell window Elevate already
-opened. That dialog renders on a separate, access-restricted secure desktop
-that a remote screen-capture tool structurally cannot reach without a much
-larger, not-yet-built mechanism. Use the provided admin PowerShell window
-for administrative tasks rather than the normal right-click path, which
-still blocks on whoever is physically at the keyboard.
+**What Elevate does not do**: it cannot reliably see or click a UAC prompt
+that the end user triggers on their own, for example by launching an installer
+themselves. The elevated capture follows actions the technician takes through
+the elevated session.
 
 ## 10. Use the upstream agent channel
 

@@ -37,12 +37,11 @@ Source: PRs #232–#244; design in `docs/SCALABILITY_DESIGN.md`.
   (exported from the same bundle as `SessionRelay`).
 - Add migration **`tag = "v2"`, `new_sqlite_classes = ["DeviceHub"]`** after the
   existing `v1`. SQLite-backed is required on the Workers free plan.
-- Optional by design: without the binding, `GET /v1/agent/ws` returns 404 and
-  agents fall back to polling every 60s. Nothing breaks.
+- Required for instant push: agents connect to `GET /v1/agent/ws`.
 - Must still be proven on Workers for Platforms: that adding a Durable Object
   class to an existing tenant script applies the migration, and that a content
   update does not strand existing objects (same open question as `SessionRelay`).
-- Routing: agents v0.4.1+ open `wss://<tenant-host>/v1/agent/ws`
+- Routing: agents open `wss://<tenant-host>/v1/agent/ws`
   (`Authorization: Bearer <device credential>`). A dispatch layer that proxies
   by hostname must pass WebSocket upgrades on that path through to the tenant
   Worker unbuffered. The socket is hibernating and idle almost all the time.

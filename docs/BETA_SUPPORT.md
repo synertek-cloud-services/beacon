@@ -96,7 +96,7 @@ issue rather than a functional bug.
   Check `agent.log`'s most recent lines; if there are none at all despite
   the process running, see the logging-race note in the table above.
 - **Last Seen updates but expected data (new commands, monitor results)
-  doesn't show up**: check-in only happens once a minute — allow a full
+  doesn't show up**: check-in happens every few minutes — allow a full
   interval before treating it as stuck.
 
 ### Audit
