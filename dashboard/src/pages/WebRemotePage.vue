@@ -191,10 +191,10 @@
           <div v-else-if="browseError" class="error-banner">{{ browseError }}</div>
           <div v-else class="wr-browse-list">
             <div v-if="browseEntries.length === 0" class="text-xs text-muted-2" style="padding:12px">Empty.</div>
-            <button v-for="e in browseEntries" :key="e.name" class="wr-browse-row" @click="onBrowseEntryClick(e)">
+            <button v-for="e in browseEntries" :key="e.name" class="wr-browse-row" :title="e.label ? e.name : undefined" @click="onBrowseEntryClick(e)">
               <svg v-if="e.is_dir" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
               <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              <span>{{ e.name }}</span>
+              <span>{{ e.label ?? e.name }}</span>
               <span v-if="!e.is_dir" class="text-xs text-muted-2" style="margin-left:auto">{{ formatBytes(e.size_bytes) }}</span>
             </button>
           </div>
@@ -451,7 +451,13 @@ async function loadBrowseEntries(path: string) {
     const entries: SessionFileEntry[] = result?.entries ?? [];
     // Directories first, then files, alphabetically within each group --
     // matches how a normal OS file browser sorts.
-    entries.sort((a, b) => (a.is_dir === b.is_dir ? a.name.localeCompare(b.name) : a.is_dir ? -1 : 1));
+    // Quick-access shortcuts (Desktop/Documents/...) keep the agent's order
+    // and stay above everything else.
+    entries.sort((a, b) => {
+      if (!!a.label !== !!b.label) return a.label ? -1 : 1;
+      if (a.label && b.label) return 0;
+      return a.is_dir === b.is_dir ? a.name.localeCompare(b.name) : a.is_dir ? -1 : 1;
+    });
     browseEntries.value = entries;
   } catch (e: any) {
     browseError.value = e.message;

@@ -280,6 +280,9 @@ type fileRequestEntry struct {
 	IsDir      bool   `json:"is_dir"`
 	SizeBytes  int64  `json:"size_bytes"`
 	ModifiedAt int64  `json:"modified_at"`
+	// Label, when set, is a friendly name for Name (a full path), used for
+	// the quick-access shortcuts listed above the drives.
+	Label string `json:"label,omitempty"`
 }
 
 // pollFileRequests polls GET .../file-requests/next for a browse/download/
@@ -405,7 +408,7 @@ func handleBrowseRequest(sessionID, wsURLStr, reportToken, reqID string, rawRequ
 
 	var entries []fileRequestEntry
 	if req.Path == "" {
-		entries = listDriveRoots()
+		entries = append(listShortcuts(), listDriveRoots()...)
 	} else {
 		dirEntries, err := os.ReadDir(req.Path)
 		if err != nil {
@@ -428,6 +431,38 @@ func handleBrowseRequest(sessionID, wsURLStr, reportToken, reqID string, rawRequ
 	postFileRequestResult(sessionID, wsURLStr, reportToken, reqID, struct {
 		Entries []fileRequestEntry `json:"entries"`
 	}{Entries: entries}, "")
+}
+
+// listShortcuts returns the signed-in user's Desktop, Documents and
+// Downloads folders (plus OneDrive-redirected copies when they exist) so a
+// technician doesn't have to walk down from C:\ to find them. Each is
+// reported as a full-path Name with a friendly Label, so the browser can
+// open it with no extra logic. Missing folders are skipped, and any failure
+// to resolve the user just means no shortcuts, never a failed listing.
+func listShortcuts() []fileRequestEntry {
+	sessionID, err := usersession.CurrentSessionID()
+	if err != nil {
+		return nil
+	}
+	username, err := usersession.UsernameForSession(sessionID)
+	if err != nil || username == "" {
+		return nil
+	}
+	home := filepath.Join(`C:\Users`, username)
+	candidates := []struct{ label, path string }{
+		{"Desktop", filepath.Join(home, "Desktop")},
+		{"Documents", filepath.Join(home, "Documents")},
+		{"Downloads", filepath.Join(home, "Downloads")},
+		{"Desktop (OneDrive)", filepath.Join(home, "OneDrive", "Desktop")},
+		{"Documents (OneDrive)", filepath.Join(home, "OneDrive", "Documents")},
+	}
+	var entries []fileRequestEntry
+	for _, c := range candidates {
+		if info, err := os.Stat(c.path); err == nil && info.IsDir() {
+			entries = append(entries, fileRequestEntry{Name: c.path, IsDir: true, Label: c.label})
+		}
+	}
+	return entries
 }
 
 // listDriveRoots enumerates existing drive letters C: through Z: (A/B

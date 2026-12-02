@@ -426,6 +426,8 @@ export interface SessionFileEntry {
   is_dir: boolean;
   size_bytes: number;
   modified_at: number;
+  /** Friendly name for a quick-access shortcut; `name` is then a full path. */
+  label?: string;
 }
 
 export interface ActivityLogEntry {
