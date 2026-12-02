@@ -19,11 +19,11 @@ const resetTables = [
   'user_sessions', 'sso_exchange_codes', 'sso_login_state', 'sso_group_role_mappings',
   'sessions', 'alert_state', 'commands', 'jobs', 'device_audit_changes', 'device_audits',
   'device_custom_field_values', 'device_group_members', 'policy_devices', 'policy_groups',
-  'policy_sites', 'component_sites', 'component_variables', 'dashboard_widgets', 'dashboard_sites',
+  'policy_companies', 'component_companies', 'component_variables', 'dashboard_widgets', 'dashboard_companies',
   'device_groups', 'custom_fields', 'policy_monitors', 'policies', 'components', 'webhook_endpoints',
-  'tenant_contacts', 'tenant_locations', 'devices', 'enrollment_tokens', 'users', 'sso_providers',
+  'company_contacts', 'company_locations', 'devices', 'enrollment_tokens', 'users', 'sso_providers',
   'branding_settings', 'branding_theme_revisions', 'branding_themes', 'branding_identity', 'dashboards',
-  'agent_versions', 'tenants', 'd1_migrations',
+  'agent_versions', 'companies', 'd1_migrations',
 ];
 const resetTableSet = new Set(resetTables);
 
@@ -120,18 +120,18 @@ export function buildWorldSql(world) {
 
   for (const site of world.sites) {
     const tenant = tenantId.get(site.key), token = id(world, 'token', site.key);
-    sql.push(`INSERT INTO tenants (id, name, auto_approve_default, privacy_mode_default, status, created_at, website, notes) VALUES (${quote(tenant)}, ${quote(site.name)}, 1, 0, 'active', ${now}, NULL, ${quote(`Fictional ${world.title} demo site.`)});`);
-    sql.push(`INSERT INTO tenant_contacts (id, tenant_id, name, title, email, is_primary, created_at) VALUES (${quote(id(world, 'contact', site.key))}, ${quote(tenant)}, ${quote(site.contact)}, 'Operations Contact', ${quote(`${site.key}@demo.invalid`)}, 1, ${now});`);
-    sql.push(`INSERT INTO tenant_locations (id, tenant_id, name, is_primary, city, country, created_at) VALUES (${quote(id(world, 'location', site.key))}, ${quote(tenant)}, ${quote(site.location)}, 1, ${quote(site.location)}, 'Fictional', ${now});`);
-    sql.push(`INSERT INTO enrollment_tokens (id, tenant_id, token_hash, agent_type, use_count, max_uses, revoked_at, created_at, created_by) VALUES (${quote(token)}, ${quote(tenant)}, ${quote(digest())}, 'standard', 0, 0, ${now}, ${now}, 'demo seed');`);
+    sql.push(`INSERT INTO companies (id, name, auto_approve_default, privacy_mode_default, status, created_at, website, notes) VALUES (${quote(tenant)}, ${quote(site.name)}, 1, 0, 'active', ${now}, NULL, ${quote(`Fictional ${world.title} demo site.`)});`);
+    sql.push(`INSERT INTO company_contacts (id, company_id, name, title, email, is_primary, created_at) VALUES (${quote(id(world, 'contact', site.key))}, ${quote(tenant)}, ${quote(site.contact)}, 'Operations Contact', ${quote(`${site.key}@demo.invalid`)}, 1, ${now});`);
+    sql.push(`INSERT INTO company_locations (id, company_id, name, is_primary, city, country, created_at) VALUES (${quote(id(world, 'location', site.key))}, ${quote(tenant)}, ${quote(site.location)}, 1, ${quote(site.location)}, 'Fictional', ${now});`);
+    sql.push(`INSERT INTO enrollment_tokens (id, company_id, token_hash, agent_type, use_count, max_uses, revoked_at, created_at, created_by) VALUES (${quote(token)}, ${quote(tenant)}, ${quote(digest())}, 'standard', 0, 0, ${now}, ${now}, 'demo seed');`);
   }
 
   for (const [key, site, hostname, role, os, deviceClass, online, seedAvStatus] of world.devices) {
     const device = deviceId.get(key), lastSeen = online ? `${now} - 75` : `${now} - 1800`;
     const avStatus = avState(seedAvStatus);
     const inventory = { demo_seed: true, av_status: avStatus, hardware: { system: { manufacturer: world.title, model: role }, architecture: 'amd64' }, software: [] };
-    sql.push(`INSERT INTO devices (id, tenant_id, enrollment_token_id, agent_type, device_credential_hash, status, hostname, os_type, os_version, detected_class, agent_version, last_seen, inventory, external_ip, created_at, approved_at) VALUES (${quote(device)}, ${quote(tenantId.get(site))}, ${quote(id(world, 'token', site))}, 'standard', ${quote(digest())}, 'approved', ${quote(hostname)}, ${quote(os)}, ${quote(os === 'windows' ? 'Windows 11 24H2' : os === 'macos' ? 'macOS 15' : 'Ubuntu 24.04')}, ${quote(deviceClass)}, '0.2.8-demo', ${lastSeen}, ${json(inventory)}, '198.51.100.${10 + world.devices.findIndex(([deviceKey]) => deviceKey === key)}', ${now} - 86400 * 14, ${now} - 86400 * 14);`);
-    sql.push(`INSERT INTO device_audits (id, device_id, tenant_id, audit_type, hardware, software, services, security, agent_version, created_at) VALUES (${quote(id(world, 'audit', key))}, ${quote(device)}, ${quote(tenantId.get(site))}, 'full', ${json(inventory.hardware)}, ${json([{ name: 'Beacon Demo Tools', version: '1.0' }])}, '[]', ${json(securityInfo(os, avStatus))}, '0.2.8-demo', ${now} - 3600);`);
+    sql.push(`INSERT INTO devices (id, company_id, enrollment_token_id, agent_type, device_credential_hash, status, hostname, os_type, os_version, detected_class, agent_version, last_seen, inventory, external_ip, created_at, approved_at) VALUES (${quote(device)}, ${quote(tenantId.get(site))}, ${quote(id(world, 'token', site))}, 'standard', ${quote(digest())}, 'approved', ${quote(hostname)}, ${quote(os)}, ${quote(os === 'windows' ? 'Windows 11 24H2' : os === 'macos' ? 'macOS 15' : 'Ubuntu 24.04')}, ${quote(deviceClass)}, '0.2.8-demo', ${lastSeen}, ${json(inventory)}, '198.51.100.${10 + world.devices.findIndex(([deviceKey]) => deviceKey === key)}', ${now} - 86400 * 14, ${now} - 86400 * 14);`);
+    sql.push(`INSERT INTO device_audits (id, device_id, company_id, audit_type, hardware, software, services, security, agent_version, created_at) VALUES (${quote(id(world, 'audit', key))}, ${quote(device)}, ${quote(tenantId.get(site))}, 'full', ${json(inventory.hardware)}, ${json([{ name: 'Beacon Demo Tools', version: '1.0' }])}, '[]', ${json(securityInfo(os, avStatus))}, '0.2.8-demo', ${now} - 3600);`);
   }
 
   const fields = [
@@ -150,7 +150,7 @@ export function buildWorldSql(world) {
   }
 
   sql.push(`INSERT INTO policies (id, name, description, scope, enabled, target_os, target_class, created_at, updated_at) VALUES (${quote(policyId)}, ${quote(`${world.title} Operations`)}, ${quote('Demo-only monitoring policy.' )}, 'company', 1, '["windows","linux","macos"]', '["server","workstation","laptop"]', ${now}, ${now});`);
-  for (const site of world.sites) sql.push(`INSERT INTO policy_sites (policy_id, tenant_id, created_at) VALUES (${quote(policyId)}, ${quote(tenantId.get(site.key))}, ${now});`);
+  for (const site of world.sites) sql.push(`INSERT INTO policy_companies (policy_id, company_id, created_at) VALUES (${quote(policyId)}, ${quote(tenantId.get(site.key))}, ${now});`);
   for (const type of monitorTypes) {
     const config = type === 'offline' ? { direction: 'offline', timeout_minutes: 5 } : type === 'cpu_usage' ? { threshold_percent: 90 } : type === 'disk_space' ? { threshold_gb: 10 } : { av_state: 'not_detected' };
     sql.push(`INSERT INTO policy_monitors (id, policy_id, check_type, enabled, config, alert_priority, sustained_minutes, check_interval_minutes, auto_resolve, auto_resolve_after_minutes, created_at) VALUES (${quote(monitorId.get(type))}, ${quote(policyId)}, ${quote(type)}, 1, ${json(config)}, ${quote(monitorPriority.get(type) ?? 'high')}, 5, 1, 1, 60, ${now});`);
@@ -161,13 +161,13 @@ export function buildWorldSql(world) {
   const firstDevice = world.devices[0], secondDevice = world.devices[1];
   sql.push(`INSERT INTO components (id, name, description, category, type, origin, scope, shell, script, timeout_seconds, post_conditions, target_os, created_at, updated_at) VALUES (${quote(componentId)}, ${quote(`${world.title} Health Check`)}, 'Demo-only component; never run against production devices.', 'Demo', 'script', 'custom', 'global', 'auto', ${quote('echo Beacon demo health check')}, 60, '[]', NULL, ${now}, ${now});`);
   sql.push(`INSERT INTO jobs (id, name, description, type, status, component_ids, target_type, target_ids, run_as_system, created_at, created_by) VALUES (${quote(id(world, 'job', 'health-check'))}, ${quote(`${world.title} Health Check`)}, 'Seeded job history for the demo.', 'quick', 'active', ${json([componentId])}, 'device', ${json([deviceId.get(firstDevice[0]), deviceId.get(secondDevice[0])])}, 1, ${now} - 1800, 'Demo Operator');`);
-  sql.push(`INSERT INTO commands (id, device_id, tenant_id, type, payload, status, result, warning, created_at, completed_at, job_id, component_id, component_order) VALUES (${quote(id(world, 'command', 'success'))}, ${quote(deviceId.get(firstDevice[0]))}, ${quote(tenantId.get(firstDevice[1]))}, 'run_script', ${json({ script: 'echo Beacon demo health check' })}, 'completed', ${json({ stdout: 'Healthy', stderr: '', exit_code: 0 })}, 0, ${now} - 1800, ${now} - 1740, ${quote(id(world, 'job', 'health-check'))}, ${quote(componentId)}, 1);`);
-  sql.push(`INSERT INTO commands (id, device_id, tenant_id, type, payload, status, result, warning, created_at, completed_at, job_id, component_id, component_order) VALUES (${quote(id(world, 'command', 'failure'))}, ${quote(deviceId.get(secondDevice[0]))}, ${quote(tenantId.get(firstDevice[1]))}, 'run_script', ${json({ script: 'echo Beacon demo health check' })}, 'failed', ${json({ stdout: '', stderr: 'Demo connectivity failure', exit_code: 1 })}, 0, ${now} - 1800, ${now} - 1740, ${quote(id(world, 'job', 'health-check'))}, ${quote(componentId)}, 1);`);
+  sql.push(`INSERT INTO commands (id, device_id, company_id, type, payload, status, result, warning, created_at, completed_at, job_id, component_id, component_order) VALUES (${quote(id(world, 'command', 'success'))}, ${quote(deviceId.get(firstDevice[0]))}, ${quote(tenantId.get(firstDevice[1]))}, 'run_script', ${json({ script: 'echo Beacon demo health check' })}, 'completed', ${json({ stdout: 'Healthy', stderr: '', exit_code: 0 })}, 0, ${now} - 1800, ${now} - 1740, ${quote(id(world, 'job', 'health-check'))}, ${quote(componentId)}, 1);`);
+  sql.push(`INSERT INTO commands (id, device_id, company_id, type, payload, status, result, warning, created_at, completed_at, job_id, component_id, component_order) VALUES (${quote(id(world, 'command', 'failure'))}, ${quote(deviceId.get(secondDevice[0]))}, ${quote(tenantId.get(firstDevice[1]))}, 'run_script', ${json({ script: 'echo Beacon demo health check' })}, 'failed', ${json({ stdout: '', stderr: 'Demo connectivity failure', exit_code: 1 })}, 0, ${now} - 1800, ${now} - 1740, ${quote(id(world, 'job', 'health-check'))}, ${quote(componentId)}, 1);`);
   return sql.join('\n');
 }
 
 function preflightEmpty(options) {
-  const [state] = rows(options, 'SELECT (SELECT count(*) FROM tenants) AS tenants, (SELECT count(*) FROM devices) AS devices, (SELECT count(*) FROM jobs) AS jobs, (SELECT count(*) FROM users) AS users');
+  const [state] = rows(options, 'SELECT (SELECT count(*) FROM companies) AS companies, (SELECT count(*) FROM devices) AS devices, (SELECT count(*) FROM jobs) AS jobs, (SELECT count(*) FROM users) AS users');
   if (!state || Object.values(state).some(count => Number(count) > 0)) throw new Error('Refusing to seed a non-empty database. Use --reset --yes for a local-only rebuild, or choose a fresh remote D1 database.');
 }
 
@@ -191,8 +191,8 @@ export function run(options) {
   if (options.reset) resetLocal(options);
   preflightEmpty(options);
   executeSql(options, buildWorldSql(options.world));
-  const [counts] = rows(options, 'SELECT (SELECT count(*) FROM tenants) AS tenants, (SELECT count(*) FROM devices) AS devices, (SELECT count(*) FROM alert_state WHERE is_alerting = 1) AS alerts, (SELECT count(*) FROM jobs) AS jobs');
-  console.log(`\nSeeded ${options.world.title}: ${counts.tenants} sites, ${counts.devices} devices, ${counts.alerts} active alerts, ${counts.jobs} jobs.`);
+  const [counts] = rows(options, 'SELECT (SELECT count(*) FROM companies) AS companies, (SELECT count(*) FROM devices) AS devices, (SELECT count(*) FROM alert_state WHERE is_alerting = 1) AS alerts, (SELECT count(*) FROM jobs) AS jobs');
+  console.log(`\nSeeded ${options.world.title}: ${counts.companies} companies, ${counts.devices} devices, ${counts.alerts} active alerts, ${counts.jobs} jobs.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
