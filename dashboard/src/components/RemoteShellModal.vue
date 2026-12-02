@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="modal-backdrop" @click.self="close">
+    <div class="modal-backdrop">
       <div class="modal rs-modal">
         <div class="modal-header">
           <span class="modal-title">
@@ -120,8 +120,12 @@ function close() {
 }
 
 onMounted(() => {
+  // xterm measures cells from the literal font string, and cannot resolve a
+  // CSS var() there: the measurement used a fallback font, the real one then
+  // rendered at a different size, and the last rows ended up clipped.
+  const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace';
   term = new Terminal({
-    fontFamily: 'var(--mono, monospace)',
+    fontFamily: mono,
     fontSize: 13,
     theme: { background: getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim() || '#0c0e16' },
     cursorBlink: true,
@@ -130,6 +134,9 @@ onMounted(() => {
   term.loadAddon(fitAddon);
   term.open(termEl.value!);
   fitAddon.fit();
+  // Re-measure once web fonts have loaded, since the container size doesn't
+  // change and so the ResizeObserver below wouldn't fire.
+  document.fonts?.ready.then(() => { fitAddon?.fit(); sendResize(); });
 
   term.onData((str) => {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(new TextEncoder().encode(str).buffer);
