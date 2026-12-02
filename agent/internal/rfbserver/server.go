@@ -138,6 +138,14 @@ var noDisplayAfter = 2 * time.Second
 // while there is nothing to capture.
 const captureFailBackoff = 200 * time.Millisecond
 
+// idleKeepalive is the longest a pending FramebufferUpdateRequest is held
+// with nothing to send. The request is held (rather than answered with an
+// empty update) so a change is pushed the instant it is captured instead of
+// waiting for the client's next request to cross the relay; an empty update
+// after this long keeps an otherwise silent connection from looking dead to
+// the relay or any proxy in between. A variable only so tests can shorten it.
+var idleKeepalive = 15 * time.Second
+
 // captureWithTimeout runs cap.Capture(pf) with a bounded timeout, since a
 // desktop-switch condition (see the UAC comment where this is called) has
 // been observed to hang a GDI call outright rather than return a clean
@@ -424,6 +432,18 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 		// every update anyway, but there's no reason to wait even that
 		// long for something server-initiated.
 		var pendingDesktopSizeRect *rfb.Rectangle
+		// pending is true while a FramebufferUpdateRequest is outstanding
+		// and unanswered because nothing has changed yet. While it is set
+		// the loop keeps capturing (the capturer itself paces and blocks
+		// on a changed frame) instead of waiting for a new request;
+		// holdWake is a closed channel that keeps the select below from
+		// blocking in that state. lastWrite times the keepalive.
+		var (
+			pending   bool
+			lastWrite = time.Now()
+			holdWake  = make(chan struct{})
+		)
+		close(holdWake)
 		// failingSince/noDisplayShown/failCount track a run of consecutive
 		// capture failures; see StatusNoDisplay.
 		var (
@@ -433,7 +453,13 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 		)
 
 		for {
+			var wake <-chan struct{}
+			if pending {
+				wake = holdWake
+			}
 			select {
+			case <-wake:
+				// Request still outstanding: fall through and capture again.
 			case req, ok := <-switchRequests:
 				if !ok {
 					switchRequests = nil // don't spin on a closed channel
@@ -488,6 +514,7 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 				if !ok {
 					return // Serve is tearing down this connection
 				}
+				pending = true
 			}
 
 			stateMu.Lock()
@@ -576,6 +603,7 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 					captureErr <- fmt.Errorf("rfbserver: write empty framebuffer update after capture error: %w", werr)
 					return
 				}
+				pending, lastWrite = false, time.Now()
 				continue
 			}
 			failingSince, failCount = time.Time{}, 0
@@ -596,6 +624,12 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 					rects[i].Pixels = payload
 				}
 			}
+			if len(rects) == 0 && cursorRect == nil && pendingDesktopSizeRect == nil && !noDisplayShown &&
+				time.Since(lastWrite) < idleKeepalive {
+				// Nothing changed: keep the request pending rather than
+				// answering empty (see idleKeepalive).
+				continue
+			}
 			if noDisplayShown {
 				// Capture works again: clear the notice. Added after the ZRLE
 				// pass above, which must only see screen-content rectangles.
@@ -613,6 +647,7 @@ func Serve(rw io.ReadWriter, cap Capturer, inj Injector, switchRequests <-chan S
 				captureErr <- fmt.Errorf("rfbserver: write framebuffer update: %w", err)
 				return
 			}
+			pending, lastWrite = false, time.Now()
 		}
 	}()
 	defer close(updateRequested)

@@ -1594,3 +1594,83 @@ func TestNoDisplayNoticeSentAfterSustainedCaptureFailure(t *testing.T) {
 		t.Fatalf("client without DesktopName support must get no notice, got %v / %v", during, after)
 	}
 }
+
+// staticCapturer reports "nothing changed" (a zero-height rectangle) until
+// change is called, then one real frame.
+type staticCapturer struct {
+	w, h    uint16
+	mu      sync.Mutex
+	changed bool
+	calls   int
+}
+
+func (s *staticCapturer) Size() (uint16, uint16) { return s.w, s.h }
+
+func (s *staticCapturer) change() {
+	s.mu.Lock()
+	s.changed = true
+	s.mu.Unlock()
+}
+
+func (s *staticCapturer) Capture(pf rfb.PixelFormat) (rfb.Rectangle, error) {
+	time.Sleep(5 * time.Millisecond) // stand in for the real capturer's pacing
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	if !s.changed {
+		return rfb.Rectangle{}, nil
+	}
+	s.changed = false
+	return rfb.Rectangle{W: s.w, H: s.h, Pixels: make([]byte, int(s.w)*int(s.h)*4)}, nil
+}
+
+// An unchanged screen must not be answered with an empty update: the request
+// is held and answered as soon as something changes, and answered anyway
+// after idleKeepalive so a silent connection still shows signs of life.
+func TestUnchangedRequestHeldUntilChange(t *testing.T) {
+	c2sR, c2sW := io.Pipe()
+	s2cR, s2cW := io.Pipe()
+	server := pipeConn{Reader: c2sR, Writer: s2cW}
+	client := pipeConn{Reader: s2cR, Writer: c2sW}
+	cap := &staticCapturer{w: 8, h: 8}
+	done := make(chan error, 1)
+	go func() { done <- Serve(server, cap, &fakeInjector{}, nil) }()
+	doClientHandshake(t, client)
+
+	got := make(chan []rfb.Rectangle, 1)
+	sendFramebufferUpdateRequest(t, client)
+	go func() { got <- readFramebufferUpdateFrom(t, client) }()
+
+	select {
+	case <-got:
+		t.Fatal("got an update for an unchanged screen")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	cap.change()
+	select {
+	case rects := <-got:
+		if len(rects) == 0 {
+			t.Fatal("expected the changed frame, got an empty update")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("changed frame was not pushed to the pending request")
+	}
+
+	old := idleKeepalive
+	idleKeepalive = 100 * time.Millisecond
+	defer func() { idleKeepalive = old }()
+	sendFramebufferUpdateRequest(t, client)
+	go func() { got <- readFramebufferUpdateFrom(t, client) }()
+	select {
+	case rects := <-got:
+		if len(rects) != 0 {
+			t.Fatalf("keepalive should be empty, got %d rects", len(rects))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no keepalive update")
+	}
+
+	client.Writer.(io.Closer).Close()
+	<-done
+}
