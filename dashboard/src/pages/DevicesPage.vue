@@ -519,6 +519,8 @@ function capitalize(s: string): string { return s.charAt(0).toUpperCase() + s.sl
 function osShortLabel(d: Device) {
   if (!d.osType) return '—';
   const raw = d.osVersion ? `${d.osType} ${d.osVersion}` : d.osType;
+  const server = raw.match(/Windows\s+Server\s+(?:\d{4}(?:\s+R2)?|\d+H\d)/i);
+  if (server) return server[0];
   const m = raw.match(/Windows\s+\d+\s+\w+/i);
   if (m) return m[0];
   const linuxM = raw.match(/^linux\s+(.+?)(?:\s+\d+\.\d+\.\d+-.*)?$/i);
