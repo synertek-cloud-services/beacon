@@ -14,6 +14,20 @@ Each entry: what changed, what a hosted deployment must do, what happens if it d
 
 ---
 
+## 2026-11-29 — Remote session credential hardening (security; deploy promptly)
+
+### 1. Migration `0088` and a changed WebSocket route
+- Apply `0088_session_agent_auth.sql` **before** deploying the new Worker; the
+  new code writes the column it adds.
+- `GET /v1/sessions/:id/ws?role=agent` now requires an `auth` query parameter,
+  and a second socket for the same role gets `409`. Anything that proxies or
+  rewrites this route must pass the query string through.
+- No agent update, binding or var change. Deploy Worker as usual.
+- Sessions opened just before the deploy must be reopened.
+- If you don't: tenants stay exposed to the weakness this release closes.
+
+---
+
 ## 2026-11-25 — Instant push, feature flags, scale fixes (Beacon agent v0.4.1 / v0.4.2)
 
 Source: PRs #232–#244; design in `docs/SCALABILITY_DESIGN.md`.

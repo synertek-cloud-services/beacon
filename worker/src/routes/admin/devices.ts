@@ -9,6 +9,7 @@ import { resolveEffectiveMonitors } from '../../lib/alerts';
 import { wakeDevice, deviceHubConnected } from '../../lib/deviceHub';
 import { encryptSecret, decryptSecret, sha256hex, generateToken } from '../../lib/crypto';
 import { generateRustdeskPassword } from '../../lib/rustdesk';
+import { redactCommandPayload } from '../../lib/commandPayload';
 
 const adminDevices = new Hono<{ Bindings: Bindings }>();
 
@@ -201,7 +202,7 @@ adminDevices.get('/:id/commands', async (c) => {
     .limit(200)
     .all();
 
-  return c.json(cmds);
+  return c.json(cmds.map((cmd) => ({ ...cmd, payload: redactCommandPayload(cmd.type, cmd.payload) })));
 });
 
 // POST /v1/admin/devices/:id/commands — queue a command for the device

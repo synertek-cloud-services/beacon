@@ -16,11 +16,16 @@ export class SessionRelay implements DurableObject {
       return new Response('role must be agent or client', { status: 400 });
     }
 
+    // One socket per role. A second one would receive everything the peer
+    // sends and could write into the same stream.
+    if (this.state.getWebSockets(role).some((ws) => ws.readyState === WebSocket.OPEN)) {
+      return new Response('role already connected', { status: 409 });
+    }
+
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const sessionId = url.pathname.split('/').at(-2) ?? 'unknown';
     const peerRole = role === 'agent' ? 'client' : 'agent';
-    const sameRoleConnections = this.state.getWebSockets(role).length;
     const peerConnections = this.state.getWebSockets(peerRole).length;
     this.state.acceptWebSocket(server, [role, `session:${sessionId}`]);
 
@@ -30,7 +35,6 @@ export class SessionRelay implements DurableObject {
     console.info('session relay connected', {
       sessionId,
       role,
-      sameRoleConnections,
       peerConnections,
     });
 
