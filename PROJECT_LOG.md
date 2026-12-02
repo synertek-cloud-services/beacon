@@ -1,5 +1,28 @@
 # Beacon — Project Log
 
+## Session: 2026-12-02 — Voxl evaluation (not adopted), relay credential hardening (#265), sandbox real-hardware pass, shell/Download/OS-label fixes, agent 0.4.12
+
+Started as a research-only evaluation of Voxl (github.com/tembo/voxl) as a remote-desktop engine. Decision: **do not adopt** (Rust/x264 GPL, one shared password, listener-only server, no consent/SAS/session picker, very young project). The evaluation is filed at `docs/research/voxl-evaluation.md` with an index in `docs/research/README.md` (#266); future idea write-ups go there. H.264 for Web Remote (noVNC 1.7.0 already decodes it; the agent has no encoder, Media Foundation was the candidate) is shelved, not started.
+
+**Security finding, reproduced locally and fixed (#265, migration `0088`)**
+- The relay's agent leg had no credential: the `ws_url` in a queued `open_session` command was enough to attach as the agent. That URL was readable by a `readonly` user through `GET /v1/admin/devices/:id/commands`, so a read-only account could impersonate the agent, read the technician's keystrokes and inject input. `network_scan` command payloads in the same history also exposed discovery credentials.
+- Fix: per-session agent token (`sessions.agent_auth_hash`, token travels inside `ws_url`), both legs checked on `/:id/ws`, 15-minute connect window, 24h expiry on the screen-share `report_token`, one socket per role in `SessionRelay` (409 on a second), allow-list redaction of command payloads (`worker/src/lib/commandPayload.ts`). `worker/test/session-auth.test.ts` has 8 tests. `HOSTED_OPERATOR_NOTES.md` has the migration-before-deploy entry (no Spirewick tenants exist yet).
+- **Reminder still open for the user**: rotate any SNMP/SSH discovery credentials if they were configured while the leak existed.
+
+**Real-hardware pass (sandbox + throwaway Vultr Windows Server 2022, deleted afterwards)**: Remote Shell, Web Remote, Elevate, file upload and Download browse all worked against the new tokens. A second Web Remote tab on the same device also works by design: each tab is its own session with its own tokens, and the one-socket rule is per session ID. (The test list originally said it should be refused; that was wrong.)
+
+**Follow-ups found during that pass**
+- #267 Devices list OS column showed the full version/build for Server editions; now "Windows Server 2022".
+- #268 Remote Shell modal no longer closes on a backdrop click, and the terminal's last rows are no longer clipped: xterm was given `var(--mono, monospace)`, which it cannot resolve when measuring cells (11px measured vs 13px rendered).
+- #269 Download browser lists Desktop/Documents/Downloads (and OneDrive-redirected Desktop/Documents) above the drives, via `label` on the empty-path browse entries. Needs the helper from agent 0.4.12 or later; the embedded helper in 0.4.12 was confirmed to contain the code. **Not yet exercised on a device.**
+
+**Process lessons**
+- **GitHub Actions outage (2026-12-02)**: pull_request events were not processed and cannot be replayed. `release.yml` only triggers on a merged-PR close, so the #264/#265 merges produced no release. Production got the fix when #266 merged afterwards, because its release builds the merge commit. Recovery for a PR with no checks: close and reopen it. A cancelled run cannot be re-run; rebase and push instead. Merging was blocked by the ruleset (3 required checks) and was never bypassed. `--auto` is not enabled on this repo.
+- The release command is the user's `beacon-publish <version>` shell function in `~/.bash_aliases` (Bitwarden secrets, releases go to `synertek-cloud-services/beacon-synertek-agent-releases`). Check `~/.bash_aliases` before telling the user how to release.
+- Don't write test steps that assume behaviour the code doesn't have; check the code first.
+
+**State at end of session**: main at the embedded-binary commit for v0.4.12, production running the hardened relay, prod agent 0.4.12. Sandbox Worker has the same code plus a stale `beacon-test` device record. Test VM deleted.
+
 ## Session: 2026-11-24/25 — Web Remote on virtual displays, sign-in screen, RDP-minimized notice, agent 0.4.3–0.4.11, hosted file-transfer routes
 
 Closed issue #219 (gray Web Remote screen on virtual displays; Spirewick gate 4.1 depended on it) and fixed what real-hardware testing on a Hyper-V VM (Spike1), a Vultr Windows Server 2022 VM, a physical laptop (SpikeHost) and Windows 365 turned up. CLAUDE.md holds the resulting behavior; this is the history.
