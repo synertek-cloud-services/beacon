@@ -113,6 +113,27 @@ export const WORLDS = {
   ], [
     ['academy-comms', 'offline', 'high', 29], ['enterprise-away', 'av_status', 'moderate', 12], ['ds9-docking', 'offline', 'critical', 64],
   ]),
+
+  'harry-potter': world('harry-potter', 'Harry Potter', 'Wizarding school and ministry operations', [
+    { key: 'castle', name: 'Hogwarts Castle', contact: 'Headmaster Office', location: 'Scottish Highlands' },
+    { key: 'ministry', name: 'Ministry of Magic', contact: 'Department of Mysteries', location: 'London, Underground' },
+    { key: 'alley', name: 'Diagon Alley Merchants', contact: 'Shop Owners Guild', location: 'London, Diagon Alley' },
+  ], [
+    ['castle-office', 'castle', 'castle-office-01', 'Headmaster Console', 'windows', 'workstation', true, 'protected'],
+    ['castle-library', 'castle', 'castle-library-01', 'Library Catalog', 'linux', 'server', true, 'protected'],
+    ['castle-wards', 'castle', 'castle-wards-01', 'Ward Monitor', 'linux', 'server', false, 'outdated'],
+    ['ministry-records', 'ministry', 'ministry-records-01', 'Records Archive', 'linux', 'server', true, 'protected'],
+    ['ministry-aurors', 'ministry', 'ministry-aurors-01', 'Field Laptop', 'windows', 'laptop', true, 'protected'],
+    ['ministry-floo', 'ministry', 'ministry-floo-01', 'Floo Network Gateway', 'windows', 'server', false, 'unknown'],
+    ['alley-apothecary', 'alley', 'alley-apothecary-01', 'Apothecary Point of Sale', 'windows', 'workstation', true, 'protected'],
+    ['alley-wands', 'alley', 'alley-wands-01', 'Inventory Workstation', 'macos', 'workstation', true, 'protected'],
+    ['alley-vault', 'alley', 'alley-vault-01', 'Vault Ledger', 'linux', 'server', false, 'outdated'],
+  ], [
+    { name: 'Castle Infrastructure', members: ['castle-library', 'castle-wards', 'ministry-floo'] },
+    { name: 'Field and Retail Systems', members: ['ministry-aurors', 'alley-apothecary', 'alley-wands'] },
+  ], [
+    ['castle-wards', 'offline', 'critical', 52], ['ministry-floo', 'cpu_usage', 'high', 20], ['alley-vault', 'disk_space', 'moderate', 9],
+  ]),
 };
 
 export function worldNames() {

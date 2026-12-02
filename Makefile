@@ -24,7 +24,7 @@ type-check:
 	cd worker && npx tsc --noEmit
 
 # Optional fictional demo data. Choose WORLD=matrix, minecraft, holy-grail,
-# fallout, or star-trek. Reset is intentionally local-only and destructive.
+# fallout, star-trek, or harry-potter. Reset is intentionally local-only and destructive.
 WORLD ?= matrix
 seed-demo-local:
 	node scripts/seed-demo.mjs --world $(WORLD) --local

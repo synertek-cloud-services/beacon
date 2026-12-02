@@ -68,8 +68,8 @@ fictional demo world for evaluation, screenshots, or local development. Demo
 worlds are never applied by migrations and do not create users, SSO settings,
 real enrollment tokens, or usable agent credentials.
 
-Available worlds: `matrix`, `minecraft`, `holy-grail`, `fallout`, and
-`star-trek`. Each provides companies, contacts, mixed endpoint states, inventory,
+Available worlds: `matrix`, `minecraft`, `holy-grail`, `fallout`,
+`star-trek`, and `harry-potter`. Each provides companies, contacts, mixed endpoint states, inventory,
 device groups, custom fields, alerts, and job history.
 They intentionally cannot open Remote Shell or TCP sessions because no live
 agent is behind a demo endpoint.
