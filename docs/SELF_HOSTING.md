@@ -335,9 +335,11 @@ to another through a release signed only by the new key.
 
 Web Remote is a zero-install, browser-based remote desktop — no client
 software, no open inbound port on the endpoint, opened from a device's page
-in the dashboard. It shows and controls whatever the currently logged-in
-user's own desktop session is; it does not show the Windows login screen,
-and it cannot be used before someone has actually logged in on the console.
+in the dashboard. It shows and controls the currently logged-in user's own
+desktop session. When nobody is logged in, it shows the Windows sign-in
+screen instead. On Windows Server, including RDS and AVD hosts with several
+sessions, choose a session in the picker; choose Console to get the logon
+screen.
 
 **Elevate** gets a technician full administrator access on that session,
 authenticated one of two ways, neither of which ever shows the logged-in
