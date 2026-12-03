@@ -198,7 +198,8 @@ knowing before filing a report:
   currently has real Apple hardware to test against. This is expected, not
   a bug report waiting to happen, unless you can supply real-hardware
   evidence.
-- Windows Remote Shell is Unvalidated; Linux Remote Shell is Supported as of
+- Windows Remote Shell is Experimental (it works on Windows Server, but terminal
+  output alignment is currently offset); Linux Remote Shell is Supported as of
   this beta.
 - There is no continuous drift detection for Windows Update/Microsoft
   Update management (issue #79) — Beacon only reconciles state on its own
