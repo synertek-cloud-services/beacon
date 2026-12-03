@@ -1,5 +1,19 @@
 # Beacon — Project Log
 
+## Session: 2026-12-02 (late) — Web Remote speed: hold update requests (#276), latency measured, agent 0.4.13
+
+Picked up `docs/research/web-remote-speed.md`. The complaint was click-to-visible-result delay, not bandwidth.
+
+**Shipped (#276, agent 0.4.13)**: `rfbserver.Serve` used to answer an unchanged screen with an empty `FramebufferUpdate`, so the viewer spent a relay round trip re-requesting and an idle session exchanged ~6 messages/s each way. It now keeps the request pending and pushes the first changed frame into it, with one empty update after 15 s of quiet as a keepalive (`idleKeepalive`). Test: `TestUnchangedRequestHeldUntilChange`. Release verified: the rebuilt embedded helper was byte-identical to a fresh build of `main`.
+
+**Measured (Vultr Windows Server 2022 in LAX, sandbox relay, n=30-40/run)**: idle updates 6.3/s to 0; key to pixels p50 241 to 209 ms (p90 341 to 232) on the same wifi, p50 175-191 ms on a better link. About 70 ms is on the device, the rest network + relay; viewer, relay DO and VM were all in one region, so relay placement is not a problem. Pacing DXGI capture from the last produced frame (skip the 33 ms sleep while idle) was tried and gave no measurable change (p50 179/177 ms), so it was not shipped. Remaining options (ContinuousUpdates + Fence, rectangle diffing, tile encodings, H.264) only matter for frame rate/bandwidth. Results are also in the research note and a comment on #275.
+
+**How to measure again**: a Go RFB client connects as the viewer via `POST /v1/sessions` and times a key press to the first non-empty update. The stimulus must repaint instantly and produce a frame: a small topmost WinForms window that flips black/white on KeyDown (needs keyboard focus; opening another window on the VM steals it and the probe gets 1-3 samples). The Start menu is too slow to draw; cursor moves produce no frame (DXGI ignores cursor-only changes). The probe code was temporary and not kept in the repo.
+
+**Process notes**: auto-merge is disabled on the repo, so a PR with pending required checks has to be merged by hand once green. The test VM was deleted; the sandbox still has stale `beacon-speed` device records and the timing-build exe in its logos bucket (harmless).
+
+**State at end of session**: main at the embedded-binary commit for v0.4.13. Not started: the 1 s polls (monitor switch, `file-requests/next`), ContinuousUpdates + Fence.
+
 ## Session: 2026-12-02 — Voxl evaluation (not adopted), relay credential hardening (#265), sandbox real-hardware pass, shell/Download/OS-label fixes, agent 0.4.12
 
 Started as a research-only evaluation of Voxl (github.com/tembo/voxl) as a remote-desktop engine. Decision: **do not adopt** (Rust/x264 GPL, one shared password, listener-only server, no consent/SAS/session picker, very young project). The evaluation is filed at `docs/research/voxl-evaluation.md` with an index in `docs/research/README.md` (#266); future idea write-ups go there. H.264 for Web Remote (noVNC 1.7.0 already decodes it; the agent has no encoder, Media Foundation was the candidate) is shelved, not started.
