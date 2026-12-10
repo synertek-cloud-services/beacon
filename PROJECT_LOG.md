@@ -1,5 +1,21 @@
 # Beacon — Project Log
 
+## Session: 2026-12-02 to 2026-12-09 — demo seeder fix, harry-potter world, docs alignment, Windows remote shell status
+
+Driven from the runbeacon.net marketing-site work.
+
+**Shipped**:
+- #273: `scripts/seed-demo.mjs` was broken by the tenants→companies rename (migrations 0059/0060). Tables and columns renamed (`companies`, `company_contacts`, `company_locations`, `policy_companies`, `component_companies`, `dashboard_companies`, `company_id`).
+- #271: new `harry-potter` demo world (`scripts/demo-worlds.mjs`, tests, Makefile, README). Also fixed monitor config keys in the seeder (`percent_max`, `offline_after_seconds`, `threshold_type`/`threshold_value`), which had rendered alerts like "CPU usage above undefined%".
+- #270: docs aligned with current behavior: Elevate is SYSTEM-token relocation with no second window or credentials; check-ins are 4 minutes with instant push (no polling/fallback wording); Web Remote shows the sign-in screen when nobody is signed in, and Console in the Windows Server session picker.
+- #279: Windows interactive remote shell moved from Unvalidated to **Experimental**: validated on Windows Server (`dir` in the browser shell) but output alignment is offset, and the close/cleanup checklist hasn't been run on Windows.
+
+**CI note**: the Worker `pnpm --dir worker run test` step hung until the 6-hour job timeout three times (#271, #278, #279); each rerun passed in ~30 s. No GitHub incident lined up with the Dec 3 hangs. The Worker job has no `timeout-minutes`.
+
+**Known demo-data gaps (not fixed)**: seeded devices show agent version `0.2.8-demo`, and the device page shows `Uptime NaNm` (no uptime metric seeded). The `--reset` table list in `seed-demo.mjs` is stale.
+
+**Next**: fix the Windows shell output offset and run the Windows close/cleanup checks; add `timeout-minutes` to the Worker CI job and find the hanging test; the demo-data gaps above.
+
 ## Session: 2026-12-02 (late) — Web Remote speed: hold update requests (#276), latency measured, agent 0.4.13
 
 Picked up `docs/research/web-remote-speed.md`. The complaint was click-to-visible-result delay, not bandwidth.
