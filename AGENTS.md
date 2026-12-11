@@ -181,3 +181,10 @@ Ed25519 signature. Successful registration alone is not sufficient evidence.
 
 - Keep commits focused and avoid generated-file changes unless required.
 - Do not add `Co-Authored-By`, Claude, Codex, or other AI attribution trailers.
+
+## Estate map
+
+Cross-repo facts (which GitHub org, Cloudflare account and deploy path each product uses)
+live in the private repo `synertek-cloud-services/estate` (`ESTATE.md`). If this repo's
+docs disagree with it, flag the disagreement instead of choosing a side. Never put account
+IDs, tokens or secrets in docs.
