@@ -15,12 +15,30 @@ async function connect(stub: DurableObjectStub, sessionId: string, role: Role): 
   return response.webSocket;
 }
 
+const EVENT_TIMEOUT_MS = 5000;
+
+// Waits for one event, or rejects after EVENT_TIMEOUT_MS so a relay that never
+// forwards fails the test fast instead of hanging the whole run.
+function nextEvent<T extends Event>(socket: WebSocket, type: 'message' | 'close'): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const onEvent = (event: Event) => {
+      clearTimeout(timer);
+      resolve(event as T);
+    };
+    const timer = setTimeout(() => {
+      socket.removeEventListener(type, onEvent);
+      reject(new Error(`timed out waiting for ${type} after ${EVENT_TIMEOUT_MS}ms`));
+    }, EVENT_TIMEOUT_MS);
+    socket.addEventListener(type, onEvent, { once: true });
+  });
+}
+
 function nextMessage(socket: WebSocket): Promise<MessageEvent> {
-  return new Promise((resolve) => socket.addEventListener('message', resolve, { once: true }));
+  return nextEvent<MessageEvent>(socket, 'message');
 }
 
 function nextClose(socket: WebSocket): Promise<CloseEvent> {
-  return new Promise((resolve) => socket.addEventListener('close', resolve, { once: true }));
+  return nextEvent<CloseEvent>(socket, 'close');
 }
 
 function expectBinaryMessage(event: MessageEvent, expected: Uint8Array): void {
