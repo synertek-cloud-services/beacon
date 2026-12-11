@@ -4,6 +4,12 @@ on:
   pull_request:
     branches: [main]
     types: [closed]
+    # Documentation-only merges must not migrate, redeploy the Worker, or
+    # redeploy the dashboard. A PR that also touches code still releases.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
 
 permissions:
   contents: read
