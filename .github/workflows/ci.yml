@@ -17,6 +17,7 @@ jobs:
   worker:
     name: Worker (type-check + tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -37,6 +38,7 @@ jobs:
   dashboard:
     name: Dashboard (type-check)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -55,6 +57,7 @@ jobs:
   agent:
     name: Agent (vet, tests, Windows build)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
