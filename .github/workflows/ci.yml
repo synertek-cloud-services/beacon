@@ -51,7 +51,7 @@ jobs:
           cache-dependency-path: dashboard/pnpm-lock.yaml
       - run: pnpm --dir dashboard install --frozen-lockfile
       # `vue-tsc -b` (build mode), not a bare --noEmit, which can silently check
-      # zero files with this solution-style tsconfig. See CLAUDE.md.
+      # zero files with this solution-style tsconfig. See Commands in AGENTS.md.
       - run: pnpm --dir dashboard exec vue-tsc -b
 
   agent:
