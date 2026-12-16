@@ -1,5 +1,9 @@
 # Beacon — Project Log
 
+## Session: 2026-12-16 — docs status drift
+
+Docs only. `docs/architecture/web-remote.md` now records file upload/browse/download (confirmed 2026-12-02) and the sign-in-screen connection as verified on real hardware. Added the missing Web Remote row (Windows, Experimental) to `docs/BETA_PLATFORM_SUPPORT.md`.
+
 ## Session: 2026-12-13 — single agent instruction file
 
 Docs only, no product change. The 144 KB `CLAUDE.md` is gone: `AGENTS.md` is now the one instruction file Claude Code (2.1.277+) and Codex both read natively, and the subsystem references moved verbatim into `docs/architecture/` (17 files, indexed from `AGENTS.md`) so agents load only the area they are changing. Before this, Claude sessions loaded `CLAUDE.md` and never saw `AGENTS.md` (its approval-before-editing and validation rules), while Codex saw only `AGENTS.md`. Cross references between areas were repointed; every other line was checked as unchanged. Left alone: the stale "See CLAUDE.md" comment in `.github/workflows/ci.yml` (a workflow edit would trigger a production release), and historical mentions in this log.
