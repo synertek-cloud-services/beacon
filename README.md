@@ -12,7 +12,7 @@ It covers the core of what a commercial RMM product does — device enrollment a
 
 ## Support this project
 
-Beacon is in open beta and maintained by Synertek Cloud Services. If it’s useful to you, sponsorships help fund continued development, maintainer time, and hosting costs. You can use the GitHub Sponsor button on this repository to support its development—thank you.
+Beacon is in technical beta and maintained by Synertek Cloud Services. If it’s useful to you, sponsorships help fund continued development, maintainer time, and hosting costs. You can use the GitHub Sponsor button on this repository to support its development—thank you.
 
 ## Architecture
 

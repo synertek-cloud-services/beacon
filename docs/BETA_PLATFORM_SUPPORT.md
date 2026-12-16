@@ -29,7 +29,7 @@ to move a capability out of Unvalidated.
 | Capability | Windows | Linux | macOS | Important boundaries |
 |---|---|---|---|---|
 | Service installation and local uninstall | Supported | Supported | Unvalidated | Windows uses SCM; Linux support is systemd-based. Other Linux init systems are not supported by the installer. |
-| Enrollment, approval, credential persistence, and check-in | Supported | Supported | Unvalidated | Enrollment tokens should be single-purpose and revoked after deployment. The current installer retains the enrollment token in service configuration; see issue #87. |
+| Enrollment, approval, credential persistence, and check-in | Supported | Supported | Unvalidated | Enrollment tokens should be single-purpose and revoked after deployment. The installer passes the token through a temporary bootstrap file that the agent removes after enrollment. |
 | Core metrics: uptime, CPU, memory, disks, OS, class | Supported | Supported | Unvalidated | Linux class detection treats a system without a battery as a server. Override the class when that is wrong. |
 | Hardware, software, service, and network inventory audit | Supported | Supported | Unvalidated | Some Linux hardware fields depend on DMI tools/permissions. Empty optional fields are not fabricated. |
 | Security/antivirus inventory | Supported | Experimental | Not available | Linux recognizes a small set of AV binaries and cannot prove signature currency. macOS has no security collector. |

@@ -234,11 +234,10 @@ From **Companies**:
 4. Copy the raw token when shown; Beacon stores only its hash and cannot reveal
    it later.
 
-The current service installer retains the enrollment token in service launch
-configuration even after the device receives its own credential. Create a
-single-purpose deployment token and revoke it promptly after the intended
-devices enroll. Polished silent deployment and token handling are tracked in
-[issue #87](https://github.com/synertek-cloud-services/beacon/issues/87).
+The installer hands the enrollment token to the agent through a temporary
+bootstrap file, which the agent removes once the device has enrolled; the token
+is not kept in the service launch configuration. Create a single-purpose
+deployment token and revoke it promptly after the intended devices enroll.
 
 ## 9. Install an initial validation agent
 
@@ -371,9 +370,9 @@ detached signature, verifies it against the agent's built-in upstream public
 key, and only then writes the catalog rows:
 
 ```bash
-export BEACON_WORKER_URL=https://beacon.example.com
+export BEACON_WORKER_URL=https://beacon-api.example.com
 export BEACON_ADMIN_SECRET
-node scripts/bootstrap-upstream-agent-channel.mjs 0.3.2
+node scripts/bootstrap-upstream-agent-channel.mjs 0.4.0
 unset BEACON_ADMIN_SECRET
 ```
 
