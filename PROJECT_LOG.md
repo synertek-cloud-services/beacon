@@ -2,7 +2,7 @@
 
 ## Session: 2026-12-16 — docs status drift
 
-Docs only. `docs/architecture/web-remote.md` now records file upload/browse/download (confirmed 2026-12-02) and the sign-in-screen connection as verified on real hardware. Follow-up: `docs/BETA_PLATFORM_SUPPORT.md` has no Web Remote row.
+Docs only. `docs/architecture/web-remote.md` now records file upload/browse/download (confirmed 2026-12-02) and the sign-in-screen connection as verified on real hardware. Added the missing Web Remote row (Windows, Experimental) to `docs/BETA_PLATFORM_SUPPORT.md`.
 
 ## Session: 2026-12-13 — single agent instruction file
 
